@@ -12,6 +12,7 @@
       height: 100%;
       background: #060b14;
       overflow: hidden;
+      cursor: pointer;
     }
     canvas {
       display: block;
@@ -75,54 +76,76 @@
       [164, 244, 112]
     ];
 
-    const snowflakes = Array.from({ length: 110 }, (_, i) => ({
+    const snowflakes = Array.from({ length: 115 }, (_, i) => ({
       x: (i * 137) % 1400,
       y: (i * 89) % 900,
-      r: 1.1 + (i % 4) * 0.85,
-      speed: 20 + (i % 5) * 10,
-      drift: (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 5),
+      r: 1.0 + (i % 4) * 0.8,
+      speed: 18 + (i % 5) * 9,
+      drift: (i % 2 === 0 ? 1 : -1) * (7 + (i % 4) * 4),
       phase: i * 0.85
     }));
 
+    // Estado interactivo: empieza cerrado y escondido
+    let catOut = false;
+    let popProgress = 0; // 0 = dentro, 1 = afuera
+    let boxBox = { x: 0, y: 0, w: 0, h: 0 };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const x = e.clientX;
+      const y = e.clientY;
+      const hitPad = 48;
+      const inBox =
+        x >= boxBox.x - hitPad &&
+        x <= boxBox.x + boxBox.w + hitPad &&
+        y >= boxBox.y - 160 &&
+        y <= boxBox.y + boxBox.h + hitPad;
+      if (inBox || x < W * 0.52) {
+        catOut = !catOut;
+      }
+    });
+
+    function easeOutBack(x) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    }
+
     function drawBackdrop(t) {
       const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, "#091926");
-      sky.addColorStop(0.55, "#0d2625");
-      sky.addColorStop(1, "#060b12");
+      sky.addColorStop(0, "#081724");
+      sky.addColorStop(0.58, "#0c2423");
+      sky.addColorStop(1, "#050a11");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Resplandor cálido detrás del árbol y la escena
-      const glowTree = ctx.createRadialGradient(W * 0.72, H * 0.52, 20, W * 0.72, H * 0.52, Math.min(W, H) * 0.55);
-      glowTree.addColorStop(0, "rgba(255, 212, 128, 0.16)");
-      glowTree.addColorStop(0.55, "rgba(38, 120, 88, 0.09)");
+      const glowTree = ctx.createRadialGradient(W * 0.73, H * 0.52, 20, W * 0.73, H * 0.52, Math.min(W, H) * 0.52);
+      glowTree.addColorStop(0, "rgba(255, 214, 132, 0.14)");
+      glowTree.addColorStop(0.6, "rgba(24, 96, 68, 0.08)");
       glowTree.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glowTree;
       ctx.fillRect(0, 0, W, H);
 
-      const glowCat = ctx.createRadialGradient(W * 0.31, H * 0.58, 15, W * 0.31, H * 0.58, Math.min(W, H) * 0.36);
-      glowCat.addColorStop(0, "rgba(72, 239, 152, 0.11)");
+      const glowCat = ctx.createRadialGradient(W * 0.30, H * 0.62, 15, W * 0.30, H * 0.62, Math.min(W, H) * 0.34);
+      glowCat.addColorStop(0, "rgba(72, 239, 152, 0.09)");
       glowCat.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glowCat;
       ctx.fillRect(0, 0, W, H);
 
-      // Colinas nevadas a pantalla completa
       const groundY = H * 0.84;
       ctx.fillStyle = "rgba(225, 238, 250, 0.09)";
       ctx.beginPath();
       ctx.moveTo(0, groundY);
-      ctx.quadraticCurveTo(W * 0.25, groundY - H * 0.07, W * 0.55, groundY - H * 0.01);
+      ctx.quadraticCurveTo(W * 0.25, groundY - H * 0.06, W * 0.55, groundY - H * 0.01);
       ctx.quadraticCurveTo(W * 0.82, groundY + H * 0.04, W, groundY - H * 0.05);
       ctx.lineTo(W, H);
       ctx.lineTo(0, H);
       ctx.closePath();
       ctx.fill();
 
-      // Nieve
       for (const f of snowflakes) {
         const y = ((f.y + t * f.speed) % (H + 24) + (H + 24)) % (H + 24) - 12;
         const x = ((f.x + Math.sin(t * 1.1 + f.phase) * f.drift) % W + W) % W;
-        ctx.fillStyle = "rgba(255, 251, 242, 0.72)";
+        ctx.fillStyle = "rgba(255, 251, 242, 0.7)";
         ctx.beginPath();
         ctx.arc(x, y, f.r, 0, Math.PI * 2);
         ctx.fill();
@@ -139,8 +162,7 @@
         const topY = 18 + (s % 2) * 8;
         const sag = 42 + (s % 2) * 14;
 
-        // Cable
-        ctx.strokeStyle = "rgba(210, 225, 235, 0.28)";
+        ctx.strokeStyle = "rgba(210, 225, 235, 0.26)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let i = 0; i <= segs; i++) {
@@ -152,7 +174,6 @@
         }
         ctx.stroke();
 
-        // Focos colgando
         for (let i = 1; i < segs; i++) {
           const u = i / segs;
           const x = startX + (endX - startX) * u;
@@ -182,32 +203,52 @@
       }
     }
 
-    function drawCatInBox(t, cx, baseY, scale) {
+    function drawCatInBox(t, cx, baseY, scale, openAmt) {
       ctx.save();
       ctx.translate(cx, baseY);
       ctx.scale(scale, scale);
 
-      const boxW = 240;
-      const boxH = 148;
+      const boxW = 244;
+      const boxH = 152;
       const boxTop = -boxH;
 
+      boxBox = {
+        x: cx - (boxW * 0.5) * scale,
+        y: baseY + boxTop * scale,
+        w: boxW * scale,
+        h: boxH * scale
+      };
+
       // Sombra en la nieve
-      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
       ctx.beginPath();
-      ctx.ellipse(0, 6, boxW * 0.58, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 8, boxW * 0.58, 16, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gato negro asomándose desde detrás/dentro de la caja
-      const peek = Math.sin(t * 2.1) * 5;
-      ctx.save();
-      ctx.translate(0, boxTop - 48 + peek);
+      // Interior oscuro de la caja (visible cuando se abre)
+      ctx.fillStyle = "#1a0b0e";
+      ctx.beginPath();
+      ctx.roundRect(-boxW / 2 + 8, boxTop - 6 * openAmt, boxW - 16, 36, 6);
+      ctx.fill();
 
-      // Orejas
+      // Gato negro dentro de la caja (clippeado para no asomar si openAmt === 0)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-boxW * 0.9, -460, boxW * 1.8, 460 - boxH + 28);
+      ctx.clip();
+
+      const eased = openAmt > 0 ? easeOutBack(Math.min(1, openAmt * 1.15)) : 0;
+      const catY = boxTop + 135 - eased * 185;
+      const bob = openAmt > 0.6 ? Math.sin(t * 2.4) * 4 : 0;
+
+      ctx.save();
+      ctx.translate(0, catY + bob);
+
       function drawEar(dir) {
         ctx.save();
         ctx.scale(dir, 1);
         ctx.fillStyle = "#10141e";
-        ctx.strokeStyle = "#3f4d66";
+        ctx.strokeStyle = "#485875";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(-78, -28);
@@ -217,7 +258,7 @@
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#482636";
+        ctx.fillStyle = "#4d2739";
         ctx.beginPath();
         ctx.moveTo(-69, -42);
         ctx.lineTo(-84, -104);
@@ -229,9 +270,8 @@
       drawEar(-1);
       drawEar(1);
 
-      // Cabeza
       ctx.fillStyle = "#121722";
-      ctx.strokeStyle = "#3f4d66";
+      ctx.strokeStyle = "#485875";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(0, -22, 98, 78, 0, 0, Math.PI * 2);
@@ -254,7 +294,7 @@
       ctx.arc(89, -103, 14, 0, Math.PI * 2);
       ctx.fill();
 
-      // Ojos verdes con parpadeo
+      // Ojos verdes
       const blink = (t % 3.8) > 3.63;
       for (const side of [-1, 1]) {
         const ex = side * 35;
@@ -289,7 +329,7 @@
         }
       }
 
-      // Nariz (sin labios/mueca)
+      // Nariz
       ctx.fillStyle = "#ff8fab";
       ctx.beginPath();
       ctx.moveTo(-9, 4);
@@ -297,17 +337,6 @@
       ctx.lineTo(0, 15);
       ctx.closePath();
       ctx.fill();
-
-      // Patitas apoyadas en el borde de la caja
-      ctx.fillStyle = "#121722";
-      ctx.strokeStyle = "#3f4d66";
-      ctx.lineWidth = 2.5;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 58, 52, 22, 14, side * -0.15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
 
       // Bigotes
       ctx.strokeStyle = "#c5d1e6";
@@ -321,10 +350,15 @@
           ctx.stroke();
         }
       }
+
+      ctx.restore();
       ctx.restore();
 
-      // Caja de regalo frontal
-      ctx.fillStyle = "#c92a2a";
+      // Frente de la caja
+      const boxGrad = ctx.createLinearGradient(0, boxTop, 0, 0);
+      boxGrad.addColorStop(0, "#d63333");
+      boxGrad.addColorStop(1, "#9b1c1c");
+      ctx.fillStyle = boxGrad;
       ctx.beginPath();
       ctx.roundRect(-boxW / 2, boxTop, boxW, boxH, 12);
       ctx.fill();
@@ -334,116 +368,154 @@
       ctx.fillRect(-19, boxTop, 38, boxH);
       ctx.fillRect(-boxW / 2, boxTop + 56, boxW, 24);
 
-      // Tapa abierta a un lado
+      // Tapa: cerrada encima cuando openAmt === 0, levantada/ladeada al abrir
       ctx.save();
-      ctx.translate(-boxW / 2 - 14, boxTop + 14);
-      ctx.rotate(-0.26);
+      const lidLift = openAmt * 135;
+      const lidShiftX = -openAmt * 65;
+      const lidAngle = -openAmt * 0.52;
+      ctx.translate(lidShiftX, boxTop - lidLift);
+      ctx.rotate(lidAngle);
+
       ctx.fillStyle = "#e03131";
       ctx.beginPath();
-      ctx.roundRect(-18, -16, boxW + 24, 34, 8);
+      ctx.roundRect(-boxW / 2 - 8, -28, boxW + 16, 36, 9);
       ctx.fill();
+
+      ctx.fillStyle = "#ffd43b";
+      ctx.fillRect(-19, -28, 38, 36);
+
+      // Moño
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(-26, -37, 24, 12, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(26, -37, 24, 12, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
 
       ctx.restore();
     }
 
-    function drawBigTree(t, cx, baseY, scale) {
+    function drawLushTree(t, cx, baseY, scale) {
       ctx.save();
       ctx.translate(cx, baseY);
       ctx.scale(scale, scale);
 
-      // Sombra base
-      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+      // Sombra en la nieve
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
       ctx.beginPath();
-      ctx.ellipse(0, 8, 175, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 10, 195, 24, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tronco
-      ctx.fillStyle = "#56341d";
+      // Tronco con degradado
+      const trunkGrad = ctx.createLinearGradient(-40, -90, 40, 10);
+      trunkGrad.addColorStop(0, "#3b2212");
+      trunkGrad.addColorStop(0.5, "#6a3f22");
+      trunkGrad.addColorStop(1, "#2c180c");
+      ctx.fillStyle = trunkGrad;
       ctx.beginPath();
-      ctx.roundRect(-34, -76, 68, 84, 6);
+      ctx.roundRect(-34, -84, 68, 92, 8);
       ctx.fill();
 
-      // Capas grandes del árbol
-      const tiers = [
-        { top: -435, bottom: -290, halfW: 112 },
-        { top: -335, bottom: -178, halfW: 156 },
-        { top: -225, bottom: -62, halfW: 202 }
-      ];
+      // Follaje orgánico por capas de ramas (no triángulos duros)
+      const layers = 7;
+      for (let l = 0; l < layers; l++) {
+        const u = l / (layers - 1);
+        const y = -96 - (1 - u) * 335;
+        const spread = 215 * (0.20 + 0.80 * u);
+        const puffs = 5 + Math.round(u * 7);
 
-      for (let i = 0; i < tiers.length; i++) {
-        const tr = tiers[i];
-        const grad = ctx.createLinearGradient(0, tr.top, 0, tr.bottom);
-        grad.addColorStop(0, "#248f5a");
-        grad.addColorStop(1, "#125436");
+        // Capa trasera oscura para profundidad
+        for (let p = 0; p < puffs; p++) {
+          const pu = (p / (puffs - 1)) * 2 - 1;
+          const px = pu * spread * 0.92;
+          const py = y + Math.abs(pu) * 24 + Math.sin(p * 2.1 + l) * 6;
+          const rad = 34 + (1 - Math.abs(pu) * 0.35) * 26;
+          ctx.fillStyle = "#0b3b28";
+          ctx.beginPath();
+          ctx.arc(px, py + 8, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Capa frontal verde esmeralda con luz
+        for (let p = 0; p < puffs; p++) {
+          const pu = (p / (puffs - 1)) * 2 - 1;
+          const px = pu * spread;
+          const py = y + Math.abs(pu) * 22 + Math.cos(p * 1.7 + l) * 5;
+          const rad = 30 + (1 - Math.abs(pu) * 0.3) * 24;
+
+          const g = ctx.createRadialGradient(px - rad * 0.25, py - rad * 0.35, 4, px, py, rad);
+          g.addColorStop(0, "#37b276");
+          g.addColorStop(0.55, "#197349");
+          g.addColorStop(1, "#0d442b");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Guirnalda luminosa en espiral
+      const spiralPoints = 64;
+      for (let i = 0; i < spiralPoints; i++) {
+        const u = i / (spiralPoints - 1);
+        const y = -418 + u * 315;
+        const maxW = 190 * (0.14 + 0.86 * u);
+        const x = Math.sin(u * Math.PI * 5.5) * maxW;
+        const [r, g, b] = bulbPalette[i % bulbPalette.length];
+        const flicker = 0.55 + 0.45 * Math.sin(t * 4.0 + i * 0.7);
+
+        const grad = ctx.createRadialGradient(x, y, 1, x, y, 16);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.95 * flicker})`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.moveTo(0, tr.top);
-        ctx.lineTo(-tr.halfW, tr.bottom);
-        ctx.quadraticCurveTo(0, tr.bottom + 18, tr.halfW, tr.bottom);
-        ctx.closePath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
         ctx.fill();
 
-        // Nieve ligera en bordes
-        ctx.strokeStyle = "rgba(235, 248, 255, 0.35)";
-        ctx.lineWidth = 3;
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.beginPath();
-        ctx.moveTo(-tr.halfW * 0.78, tr.bottom - 14);
-        ctx.quadraticCurveTo(0, tr.bottom + 4, tr.halfW * 0.78, tr.bottom - 14);
-        ctx.stroke();
+        ctx.arc(x, y, 3.8, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Guirnalda dorada en zigzag
-      ctx.strokeStyle = "#ffd43b";
-      ctx.lineWidth = 4;
-      const garlands = [
-        [-78, -320, 82, -296],
-        [-118, -214, 122, -186],
-        [-154, -105, 158, -74]
-      ];
-      for (const [x1, y1, x2, y2] of garlands) {
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 26, x2, y2);
-        ctx.stroke();
-      }
-
-      // Esferas adornadas
+      // Esferas metálicas con reflejo
       const ornaments = [
-        [-45, -342, 11], [48, -326, 11], [0, -304, 12],
-        [-92, -232, 13], [-24, -248, 12], [38, -216, 13], [102, -204, 12],
-        [-138, -120, 14], [-72, -135, 13], [-5, -106, 14], [66, -126, 13], [134, -98, 14]
+        [-48, -345, 12], [52, -330, 12], [0, -305, 13],
+        [-106, -245, 14], [-34, -258, 13], [38, -232, 14], [112, -220, 13],
+        [-152, -148, 15], [-82, -162, 14], [-10, -138, 15], [74, -152, 14], [148, -132, 15]
       ];
       for (let i = 0; i < ornaments.length; i++) {
         const [ox, oy, rad] = ornaments[i];
-        const [r, g, b] = bulbPalette[i % bulbPalette.length];
-        const glow = 0.7 + 0.3 * Math.sin(t * 3.1 + i * 0.8);
+        const [r, g, b] = bulbPalette[(i + 1) % bulbPalette.length];
 
-        ctx.save();
-        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${0.85 * glow})`;
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        const og = ctx.createRadialGradient(ox - rad * 0.35, oy - rad * 0.35, 2, ox, oy, rad);
+        og.addColorStop(0, "#ffffff");
+        og.addColorStop(0.28, `rgb(${r}, ${g}, ${b})`);
+        og.addColorStop(1, `rgba(${r * 0.45 | 0}, ${g * 0.45 | 0}, ${b * 0.45 | 0}, 1)`);
+
+        ctx.fillStyle = og;
         ctx.beginPath();
         ctx.arc(ox, oy, rad, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-
-        ctx.fillStyle = "rgba(255,255,255,0.65)";
-        ctx.beginPath();
-        ctx.arc(ox - rad * 0.32, oy - rad * 0.32, rad * 0.25, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // Estrella grande arriba
+      // Estrella con resplandor
       ctx.save();
       ctx.translate(0, -456);
-      ctx.rotate(Math.sin(t * 1.4) * 0.08);
-      ctx.shadowColor = "#ffd43b";
-      ctx.shadowBlur = 28;
-      ctx.fillStyle = "#ffe066";
+      ctx.rotate(Math.sin(t * 1.2) * 0.06);
+      const starGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 74);
+      starGlow.addColorStop(0, "rgba(255, 232, 130, 0.85)");
+      starGlow.addColorStop(1, "rgba(255, 212, 59, 0)");
+      ctx.fillStyle = starGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffe680";
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 38 : 16;
+        const r = i % 2 === 0 ? 38 : 15;
         const a = (i * Math.PI) / 5 - Math.PI / 2;
         const px = Math.cos(a) * r;
         const py = Math.sin(a) * r;
@@ -457,16 +529,23 @@
       ctx.restore();
     }
 
-    const t0 = performance.now();
+    let last = performance.now();
+    const t0 = last;
     function frame(now) {
       try {
+        const dt = Math.min(0.05, (now - last) * 0.001);
+        last = now;
         const t = (now - t0) * 0.001;
+
+        const target = catOut ? 1 : 0;
+        const speed = catOut ? 2.6 : 3.2;
+        popProgress += (target - popProgress) * Math.min(1, dt * speed * 3.5);
+        if (Math.abs(target - popProgress) < 0.002) popProgress = target;
+
         const groundY = H * 0.84;
         const scale = Math.min(W / 1280, H / 720);
-
-        // El árbol a la derecha entra suave y queda presente
-        const treeAppear = Math.min(1, Math.max(0, (t - 1.2) / 1.4));
-        const treeShiftX = (1 - treeAppear) * 260;
+        const treeAppear = Math.min(1, Math.max(0, (t - 0.8) / 1.3));
+        const treeShiftX = (1 - treeAppear) * 240;
 
         ctx.clearRect(0, 0, W, H);
         drawBackdrop(t);
@@ -475,11 +554,11 @@
         if (treeAppear > 0) {
           ctx.save();
           ctx.globalAlpha = treeAppear;
-          drawBigTree(t, W * 0.72 + treeShiftX, groundY, Math.max(0.72, scale * 1.08));
+          drawLushTree(t, W * 0.72 + treeShiftX, groundY, Math.max(0.74, scale * 1.12));
           ctx.restore();
         }
 
-        drawCatInBox(t, W * 0.30, groundY, Math.max(0.72, scale * 1.05));
+        drawCatInBox(t, W * 0.29, groundY, Math.max(0.74, scale * 1.06), popProgress);
       } catch (err) {
         errBox.textContent = "Render error: " + err.message;
         return;
