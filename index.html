@@ -80,11 +80,11 @@
     }
 
     const bulbPalette = [
-      [255, 214, 102],
-      [255, 89, 118],
-      [115, 238, 224],
-      [255, 162, 198],
-      [164, 244, 112]
+      [255, 224, 115],
+      [255, 82, 118],
+      [96, 248, 236],
+      [255, 152, 206],
+      [172, 255, 112]
     ];
 
     const greenShades = [
@@ -125,13 +125,11 @@
       return { ...layer, trees };
     });
 
-    // Árbol de puntitos denso y completo (~3,800+ puntos)
     const treeParticles = [];
     {
       const rng = mulberry32(2028);
       const tiers = 16;
 
-      // Tronco denso
       for (let i = 0; i < 160; i++) {
         const v = rng();
         const a = rng() * Math.PI * 2;
@@ -149,7 +147,6 @@
         });
       }
 
-      // Follaje verde en capas tupidas + nieve sutil en puntas
       for (let tIdx = 0; tIdx < tiers; tIdx++) {
         const tierU = tIdx / (tiers - 1);
         const ptsInTier = Math.round(115 + tierU * 270);
@@ -181,8 +178,7 @@
         }
       }
 
-      // Espiral de luces/esferas más nutrida
-      const bulbs = 108;
+      const bulbs = 116;
       for (let i = 0; i < bulbs; i++) {
         const u = 0.05 + (i / (bulbs - 1)) * 0.92;
         const rgb = bulbPalette[i % bulbPalette.length];
@@ -190,11 +186,12 @@
           u,
           yOffset: 0,
           angle: u * Math.PI * 2 * 7.5,
-          radiusScale: 1.02,
-          size: 2.3 + rng() * 1.15,
+          radiusScale: 1.03,
+          size: 2.7 + rng() * 1.35,
           rgb,
           kind: "bulb",
-          speed: 2.8 + rng() * 2.5,
+          sparkle: i % 5 === 0,
+          speed: 3.1 + rng() * 2.6,
           phase: rng() * Math.PI * 2
         });
       }
@@ -327,7 +324,7 @@
         const topY = 16 + (s % 2) * 8;
         const sag = 42 + (s % 2) * 14;
 
-        ctx.strokeStyle = "rgba(220, 235, 248, 0.35)";
+        ctx.strokeStyle = "rgba(220, 235, 248, 0.42)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let i = 0; i <= segs; i++) {
@@ -348,21 +345,28 @@
           const by = y + 11;
 
           const [r, g, b] = bulbPalette[(i + s * 2) % bulbPalette.length];
-          const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 3.4 + i * 0.9 + s));
+          const pulse = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 3.6 + i * 0.9 + s));
 
-          const grad = ctx.createRadialGradient(bx, by, 1, bx, by, 22);
-          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.95 * pulse})`);
-          grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${0.35 * pulse})`);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          const grad = ctx.createRadialGradient(bx, by, 1, bx, by, 34);
+          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${pulse})`);
+          grad.addColorStop(0.35, `rgba(${r}, ${g}, ${b}, ${0.55 * pulse})`);
           grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(bx, by, 22, 0, Math.PI * 2);
+          ctx.arc(bx, by, 34, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
           ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
           ctx.beginPath();
-          ctx.ellipse(bx, by, 4.5, 6.8, 0, 0, Math.PI * 2);
+          ctx.ellipse(bx, by, 5.2, 7.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+          ctx.beginPath();
+          ctx.arc(bx - 1.2, by - 2.2, 2.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -566,13 +570,14 @@
 
       const glow = ctx.createRadialGradient(
         cx, baseY - treeH * 0.45, 10,
-        cx, baseY - treeH * 0.45, maxR * 1.35
+        cx, baseY - treeH * 0.45, maxR * 1.45
       );
-      glow.addColorStop(0, "rgba(42, 180, 105, 0.18)");
+      glow.addColorStop(0, "rgba(255, 224, 130, 0.22)");
+      glow.addColorStop(0.45, "rgba(42, 195, 118, 0.16)");
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, baseY - treeH * 0.45, maxR * 1.35, 0, Math.PI * 2);
+      ctx.arc(cx, baseY - treeH * 0.45, maxR * 1.45, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -598,15 +603,16 @@
 
       projected.sort((a, b) => a.z - b.z);
 
+      const bulbsToGlow = [];
       for (let i = 0; i < projected.length; i++) {
         const { x, y, depth, reveal, p } = projected[i];
         const [r, gCol, b] = p.rgb;
-        const shadeFactor = 0.42 + 0.58 * depth;
-        const pr = Math.round(r * shadeFactor);
-        const pg = Math.round(gCol * shadeFactor);
-        const pb = Math.round(b * shadeFactor);
 
         if (p.kind === "foliage" || p.kind === "trunk") {
+          const shadeFactor = 0.42 + 0.58 * depth;
+          const pr = Math.round(r * shadeFactor);
+          const pg = Math.round(gCol * shadeFactor);
+          const pb = Math.round(b * shadeFactor);
           const twinkle = 0.78 + 0.22 * Math.sin(t * p.speed + p.phase);
           const alpha = (0.42 + 0.58 * depth) * twinkle * reveal;
           const rad = p.size * scale * (0.65 + 0.52 * depth) * (0.65 + 0.35 * reveal);
@@ -616,25 +622,43 @@
           ctx.arc(x, y, Math.max(0.9, rad), 0, Math.PI * 2);
           ctx.fill();
         } else {
-          const pulse = 0.55 + 0.45 * Math.sin(t * p.speed + p.phase);
-          const alpha = (0.35 + 0.65 * depth) * pulse * reveal;
-          const rad = p.size * scale * (0.7 + 0.45 * depth);
-          const haloR = rad * 3.1;
-
-          const grad = ctx.createRadialGradient(x, y, 0.5, x, y, haloR);
-          grad.addColorStop(0, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha)})`);
-          grad.addColorStop(1, `rgba(${r}, ${gCol}, ${b}, 0)`);
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(x, y, haloR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = `rgba(255, 252, 232, ${Math.min(1, alpha * 0.92)})`;
-          ctx.beginPath();
-          ctx.arc(x, y, Math.max(1.1, rad * 0.65), 0, Math.PI * 2);
-          ctx.fill();
+          bulbsToGlow.push({ x, y, depth, reveal, p });
         }
       }
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < bulbsToGlow.length; i++) {
+        const { x, y, depth, reveal, p } = bulbsToGlow[i];
+        const [r, gCol, b] = p.rgb;
+        const pulse = 0.72 + 0.28 * Math.sin(t * p.speed + p.phase);
+        const alpha = (0.48 + 0.52 * depth) * pulse * reveal;
+        const rad = p.size * scale * (0.78 + 0.52 * depth);
+        const haloR = rad * 5.2;
+
+        const grad = ctx.createRadialGradient(x, y, 0.5, x, y, haloR);
+        grad.addColorStop(0, `rgba(255, 255, 245, ${Math.min(1, alpha)})`);
+        grad.addColorStop(0.28, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha * 0.92)})`);
+        grad.addColorStop(0.65, `rgba(${r}, ${gCol}, ${b}, ${alpha * 0.34})`);
+        grad.addColorStop(1, `rgba(${r}, ${gCol}, ${b}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.sparkle && depth > 0.55 && pulse > 0.85) {
+          const sp = (rad * 3.4) * (pulse - 0.7) * 3.2;
+          ctx.strokeStyle = `rgba(255, 252, 235, ${alpha * 0.8})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x - sp, y);
+          ctx.lineTo(x + sp, y);
+          ctx.moveTo(x, y - sp);
+          ctx.lineTo(x, y + sp);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
 
       const starReveal = easeOutBack(Math.max(0, Math.min(1, (g - 0.6) / 0.4)));
       if (starReveal > 0.01) {
@@ -645,18 +669,21 @@
         ctx.scale(starReveal * scale, starReveal * scale);
         ctx.rotate(Math.sin(t * 1.4) * 0.08);
 
-        const starGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 64);
-        starGlow.addColorStop(0, "rgba(255, 240, 165, 0.9)");
+        ctx.globalCompositeOperation = "lighter";
+        const starGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 92);
+        starGlow.addColorStop(0, "rgba(255, 250, 210, 1)");
+        starGlow.addColorStop(0.45, "rgba(255, 214, 102, 0.55)");
         starGlow.addColorStop(1, "rgba(255, 214, 102, 0)");
         ctx.fillStyle = starGlow;
         ctx.beginPath();
-        ctx.arc(0, 0, 64, 0, Math.PI * 2);
+        ctx.arc(0, 0, 92, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = "#fff0a6";
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = "#fff5be";
         ctx.beginPath();
         for (let i = 0; i < 10; i++) {
-          const rad = i % 2 === 0 ? 28 : 11;
+          const rad = i % 2 === 0 ? 30 : 12;
           const a = (i * Math.PI) / 5 - Math.PI / 2;
           const px = Math.cos(a) * rad;
           const py = Math.sin(a) * rad;
