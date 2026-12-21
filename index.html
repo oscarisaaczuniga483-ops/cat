@@ -88,11 +88,11 @@
     ];
 
     const greenShades = [
-      [18, 92, 54],
-      [28, 128, 72],
-      [42, 166, 94],
-      [68, 198, 118],
-      [108, 224, 148]
+      [14, 78, 46],
+      [22, 114, 64],
+      [34, 152, 84],
+      [56, 188, 108],
+      [92, 218, 138]
     ];
 
     const snowflakes = Array.from({ length: 145 }, (_, i) => {
@@ -125,50 +125,54 @@
       return { ...layer, trees };
     });
 
-    // Árbol denso de puntitos verdes con faldas de ramas y luces sutiles encima
+    // Árbol de puntitos denso y completo (~3,800+ puntos)
     const treeParticles = [];
     {
-      const rng = mulberry32(2027);
-      const tiers = 11;
+      const rng = mulberry32(2028);
+      const tiers = 16;
 
-      // Tronco de puntos cálidos
-      for (let i = 0; i < 90; i++) {
+      // Tronco denso
+      for (let i = 0; i < 160; i++) {
         const v = rng();
         const a = rng() * Math.PI * 2;
-        const r = (0.15 + rng() * 0.85) * 0.14;
+        const r = (0.1 + rng() * 0.9) * 0.15;
         treeParticles.push({
           u: 0.94 + v * 0.08,
-          yOffset: 24 + v * 36,
+          yOffset: 24 + v * 38,
           angle: a,
           radiusScale: r,
-          size: 1.5 + rng() * 1.1,
-          rgb: [110, 72, 42],
+          size: 1.5 + rng() * 1.15,
+          rgb: [118, 76, 44],
           kind: "trunk",
           speed: 1.5 + rng() * 1.5,
           phase: rng() * Math.PI * 2
         });
       }
 
-      // Follaje verde en capas de abeto
+      // Follaje verde en capas tupidas + nieve sutil en puntas
       for (let tIdx = 0; tIdx < tiers; tIdx++) {
-        const tierU = tIdx / (tiers - 1); // 0 = copa, 1 = base
-        const ptsInTier = Math.round(75 + tierU * 185);
+        const tierU = tIdx / (tiers - 1);
+        const ptsInTier = Math.round(115 + tierU * 270);
 
         for (let i = 0; i < ptsInTier; i++) {
-          const edgeBias = Math.pow(rng(), 0.58); // más densidad hacia el borde de la rama
-          const droop = Math.pow(edgeBias, 1.4) * (0.045 + tierU * 0.045);
-          const u = Math.max(0.02, Math.min(0.99, tierU * 0.92 + 0.04 + droop));
+          const edgeBias = Math.pow(rng(), 0.48);
+          const droop = Math.pow(edgeBias, 1.35) * (0.04 + tierU * 0.045);
+          const u = Math.max(0.015, Math.min(0.995, tierU * 0.93 + 0.03 + droop));
           const angle = rng() * Math.PI * 2;
-          const skirt = 0.86 + Math.sin(angle * 5 + tIdx) * 0.09;
-          const radiusScale = (0.12 + edgeBias * 0.96) * skirt;
-          const shade = greenShades[Math.min(greenShades.length - 1, Math.floor(rng() * greenShades.length))];
+          const skirt = 0.88 + Math.sin(angle * 6 + tIdx) * 0.08;
+          const radiusScale = (0.05 + edgeBias * 0.98) * skirt;
+
+          const isFrostTip = edgeBias > 0.92 && rng() < 0.24;
+          const shade = isFrostTip
+            ? [216, 244, 232]
+            : greenShades[Math.min(greenShades.length - 1, Math.floor(rng() * greenShades.length))];
 
           treeParticles.push({
             u,
             yOffset: 0,
             angle,
             radiusScale,
-            size: 1.55 + rng() * 1.65,
+            size: isFrostTip ? (1.4 + rng() * 1.1) : (1.5 + rng() * 1.55),
             rgb: shade,
             kind: "foliage",
             speed: 1.6 + rng() * 2.4,
@@ -177,17 +181,17 @@
         }
       }
 
-      // Espiral de luces/adornos (sin dominar el verde)
-      const bulbs = 72;
+      // Espiral de luces/esferas más nutrida
+      const bulbs = 108;
       for (let i = 0; i < bulbs; i++) {
-        const u = 0.06 + (i / (bulbs - 1)) * 0.9;
+        const u = 0.05 + (i / (bulbs - 1)) * 0.92;
         const rgb = bulbPalette[i % bulbPalette.length];
         treeParticles.push({
           u,
           yOffset: 0,
-          angle: u * Math.PI * 2 * 6.5,
+          angle: u * Math.PI * 2 * 7.5,
           radiusScale: 1.02,
-          size: 2.5 + rng() * 1.2,
+          size: 2.3 + rng() * 1.15,
           rgb,
           kind: "bulb",
           speed: 2.8 + rng() * 2.5,
@@ -554,7 +558,6 @@
       const maxR = 185 * scale;
       const rot = t * 0.65;
 
-      // Sombra y halo verde suave sobre la nieve
       ctx.save();
       ctx.fillStyle = "rgba(28, 56, 78, 0.30)";
       ctx.beginPath();
@@ -565,7 +568,7 @@
         cx, baseY - treeH * 0.45, 10,
         cx, baseY - treeH * 0.45, maxR * 1.35
       );
-      glow.addColorStop(0, "rgba(42, 180, 105, 0.16)");
+      glow.addColorStop(0, "rgba(42, 180, 105, 0.18)");
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
@@ -605,7 +608,7 @@
 
         if (p.kind === "foliage" || p.kind === "trunk") {
           const twinkle = 0.78 + 0.22 * Math.sin(t * p.speed + p.phase);
-          const alpha = (0.38 + 0.62 * depth) * twinkle * reveal;
+          const alpha = (0.42 + 0.58 * depth) * twinkle * reveal;
           const rad = p.size * scale * (0.65 + 0.52 * depth) * (0.65 + 0.35 * reveal);
 
           ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, ${Math.min(1, alpha)})`;
@@ -613,11 +616,10 @@
           ctx.arc(x, y, Math.max(0.9, rad), 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Luces/adornos con brillo controlado
           const pulse = 0.55 + 0.45 * Math.sin(t * p.speed + p.phase);
           const alpha = (0.35 + 0.65 * depth) * pulse * reveal;
           const rad = p.size * scale * (0.7 + 0.45 * depth);
-          const haloR = rad * 3.2;
+          const haloR = rad * 3.1;
 
           const grad = ctx.createRadialGradient(x, y, 0.5, x, y, haloR);
           grad.addColorStop(0, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha)})`);
@@ -634,7 +636,6 @@
         }
       }
 
-      // Estrella en la punta
       const starReveal = easeOutBack(Math.max(0, Math.min(1, (g - 0.6) / 0.4)));
       if (starReveal > 0.01) {
         const sx = cx;
