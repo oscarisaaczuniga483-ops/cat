@@ -1,0 +1,20 @@
+```yaml
+name: Build Cat GIF
+on:
+  push:
+    paths: ["cat_ascii.py"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python cat_ascii.py
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Update assets/cat.gif"
