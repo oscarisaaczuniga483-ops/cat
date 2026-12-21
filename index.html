@@ -19,6 +19,24 @@
       width: 100vw;
       height: 100vh;
     }
+    #audioBtn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      border: 1px solid rgba(255, 232, 163, 0.38);
+      background: rgba(8, 22, 36, 0.72);
+      color: #fff3c4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    #audioBtn:hover {
+      background: rgba(18, 44, 68, 0.88);
+    }
     #err {
       position: fixed;
       inset: 16px;
@@ -32,6 +50,7 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <button id="audioBtn" type="button" aria-pressed="false">♪ Música: OFF</button>
   <div id="err"></div>
 
   <script>
@@ -42,6 +61,7 @@
 
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
+    const audioBtn = document.getElementById("audioBtn");
 
     if (!ctx.roundRect) {
       ctx.roundRect = function (x, y, w, h, r) {
@@ -67,6 +87,83 @@
     }
     resize();
     window.addEventListener("resize", resize);
+
+    // --- Música navideña sintetizada (Web Audio API, sin archivos externos) ---
+    const jingleBells = [
+      [659.25, 0.28], [659.25, 0.28], [659.25, 0.56],
+      [659.25, 0.28], [659.25, 0.28], [659.25, 0.56],
+      [659.25, 0.28], [783.99, 0.28], [523.25, 0.34], [587.33, 0.22], [659.25, 0.78],
+      [698.46, 0.28], [698.46, 0.28], [698.46, 0.34], [698.46, 0.24],
+      [698.46, 0.28], [659.25, 0.28], [659.25, 0.28], [659.25, 0.16], [659.25, 0.16],
+      [659.25, 0.28], [587.33, 0.28], [587.33, 0.28], [659.25, 0.28], [587.33, 0.52], [783.99, 0.56]
+    ];
+
+    let audioCtx = null;
+    let musicEnabled = false;
+    let musicTimer = null;
+    let noteIdx = 0;
+
+    function playBellNote(freq, dur) {
+      if (!audioCtx || !musicEnabled) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const overtone = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(freq * 2, now);
+
+      const overGain = audioCtx.createGain();
+      overGain.gain.setValueAtTime(0.03, now);
+      overGain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 0.7);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.15);
+
+      osc.connect(gain);
+      overtone.connect(overGain);
+      overGain.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + dur * 1.2);
+      overtone.stop(now + dur * 1.2);
+    }
+
+    function scheduleNextNote() {
+      if (!musicEnabled) return;
+      const [freq, dur] = jingleBells[noteIdx % jingleBells.length];
+      playBellNote(freq, dur);
+      noteIdx++;
+      musicTimer = setTimeout(scheduleNextNote, dur * 1000);
+    }
+
+    function setMusic(enabled) {
+      musicEnabled = enabled;
+      audioBtn.setAttribute("aria-pressed", String(enabled));
+      audioBtn.textContent = enabled ? "♪ Música: ON" : "♪ Música: OFF";
+      if (musicTimer) {
+        clearTimeout(musicTimer);
+        musicTimer = null;
+      }
+      if (enabled) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        scheduleNextNote();
+      }
+    }
+
+    audioBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setMusic(!musicEnabled);
+    });
 
     function mulberry32(seed) {
       let a = seed >>> 0;
@@ -202,6 +299,7 @@
     let boxBox = { x: 0, y: 0, w: 0, h: 0 };
 
     canvas.addEventListener("pointerdown", (e) => {
+      if (!musicEnabled) setMusic(true);
       const x = e.clientX;
       const y = e.clientY;
       const hitPad = 56;
@@ -372,6 +470,31 @@
       }
     }
 
+    function drawLid(boxW, boxTop, openAmt) {
+      ctx.save();
+      const lidLift = openAmt * 205;
+      const lidShiftX = -openAmt * 145;
+      const lidAngle = -openAmt * 0.96;
+      ctx.translate(lidShiftX, boxTop - lidLift);
+      ctx.rotate(lidAngle);
+
+      ctx.fillStyle = "#e03131";
+      ctx.beginPath();
+      ctx.roundRect(-boxW / 2 - 8, -28, boxW + 16, 36, 9);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd43b";
+      ctx.fillRect(-19, -28, 38, 36);
+
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(-26, -37, 24, 12, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(26, -37, 24, 12, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawCatInBox(t, cx, baseY, scale, openAmt) {
       ctx.save();
       ctx.translate(cx, baseY);
@@ -397,6 +520,11 @@
       ctx.beginPath();
       ctx.roundRect(-boxW / 2 + 8, boxTop - 6 * openAmt, boxW - 16, 36, 6);
       ctx.fill();
+
+      // Cuando el gato ya está saliendo, mandar la tapa atrás para que no lo tape
+      if (openAmt > 0.35) {
+        drawLid(boxW, boxTop, openAmt);
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -528,28 +656,9 @@
       ctx.fillRect(-19, boxTop, 38, boxH);
       ctx.fillRect(-boxW / 2, boxTop + 56, boxW, 24);
 
-      ctx.save();
-      const lidLift = openAmt * 135;
-      const lidShiftX = -openAmt * 65;
-      const lidAngle = -openAmt * 0.52;
-      ctx.translate(lidShiftX, boxTop - lidLift);
-      ctx.rotate(lidAngle);
-
-      ctx.fillStyle = "#e03131";
-      ctx.beginPath();
-      ctx.roundRect(-boxW / 2 - 8, -28, boxW + 16, 36, 9);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffd43b";
-      ctx.fillRect(-19, -28, 38, 36);
-
-      ctx.strokeStyle = "#ffe066";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.ellipse(-26, -37, 24, 12, -0.35, 0, Math.PI * 2);
-      ctx.ellipse(26, -37, 24, 12, 0.35, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      if (openAmt <= 0.35) {
+        drawLid(boxW, boxTop, openAmt);
+      }
 
       ctx.restore();
     }
