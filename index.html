@@ -10,9 +10,7 @@
       margin: 0;
       width: 100%;
       height: 100%;
-      background:
-        radial-gradient(circle at 50% 24%, rgba(255, 200, 120, 0.14) 0%, rgba(16, 44, 38, 0.45) 38%, rgba(7, 13, 24, 0.96) 78%),
-        #070d18;
+      background: #070d18;
       display: grid;
       place-items: center;
       overflow: hidden;
@@ -22,34 +20,68 @@
       height: auto;
       aspect-ratio: 4 / 3;
       border-radius: 18px;
-      background: #070d18;
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 240, 200, 0.1);
+      background: #0b1d26;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 240, 200, 0.12);
+    }
+    #err {
+      position: fixed;
+      inset: 16px;
+      color: #ff8fa3;
+      font-family: monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      pointer-events: none;
     }
   </style>
 </head>
 <body>
   <canvas id="scene" width="800" height="600"></canvas>
+  <div id="err"></div>
 
   <script>
+    const errBox = document.getElementById("err");
+    window.addEventListener("error", (e) => {
+      errBox.textContent = "Error: " + e.message;
+    });
+
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
 
+    if (!ctx.roundRect) {
+      ctx.roundRect = function (x, y, w, h, r) {
+        const radius = typeof r === "number" ? r : 8;
+        this.beginPath();
+        this.moveTo(x + radius, y);
+        this.arcTo(x + w, y, x + w, y + h, radius);
+        this.arcTo(x + w, y + h, x, y + h, radius);
+        this.arcTo(x, y + h, x, y, radius);
+        this.arcTo(x, y, x + w, y, radius);
+        this.closePath();
+      };
+    }
+
     const lights = Array.from({ length: 36 }, (_, i) => {
       const angle = (i / 36) * Math.PI * 2;
-      const palette = ["#ffd166", "#ff5d73", "#72efdd", "#ff9ebb", "#9ef01a"];
+      const palette = [
+        [255, 209, 102],
+        [255, 93, 115],
+        [114, 239, 221],
+        [255, 158, 187],
+        [158, 240, 26]
+      ];
       return {
         angle,
         rx: 275 + ((i * 37) % 28) - 14,
         ry: 215 + ((i * 53) % 24) - 12,
-        color: palette[i % palette.length],
+        rgb: palette[i % palette.length],
         speed: 1.8 + (i % 5) * 0.45,
         phase: i * 0.7
       };
     });
 
     const snowflakes = Array.from({ length: 75 }, (_, i) => ({
-      x: ((i * 97) % 800),
-      y: ((i * 53) % 600),
+      x: (i * 97) % 800,
+      y: (i * 53) % 600,
       r: 1.2 + (i % 4) * 0.9,
       speed: 22 + (i % 5) * 11,
       drift: (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 4),
@@ -70,15 +102,13 @@
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Resplandor cálido central tipo chimenea/luces
       const warm = ctx.createRadialGradient(400, 260, 20, 400, 300, 340);
       warm.addColorStop(0, "rgba(255, 214, 130, 0.16)");
       warm.addColorStop(0.55, "rgba(185, 45, 58, 0.08)");
-      warm.addColorStop(1, "transparent");
+      warm.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = warm;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Colinas nevadas suaves al fondo
       ctx.fillStyle = "rgba(215, 232, 248, 0.08)";
       ctx.beginPath();
       ctx.moveTo(0, 520);
@@ -89,11 +119,10 @@
       ctx.closePath();
       ctx.fill();
 
-      // Nieve cayendo
       ctx.save();
       for (const f of snowflakes) {
-        const y = (f.y + t * f.speed) % (canvas.height + 20) - 10;
-        const x = (f.x + Math.sin(t * 1.2 + f.phase) * f.drift + canvas.width) % canvas.width;
+        const y = ((f.y + t * f.speed) % (canvas.height + 20) + (canvas.height + 20)) % (canvas.height + 20) - 10;
+        const x = ((f.x + Math.sin(t * 1.2 + f.phase) * f.drift) % canvas.width + canvas.width) % canvas.width;
         ctx.fillStyle = "rgba(255, 250, 240, 0.72)";
         ctx.beginPath();
         ctx.arc(x, y, f.r, 0, Math.PI * 2);
@@ -106,14 +135,15 @@
       ctx.save();
       ctx.globalAlpha = alpha;
       for (const l of lights) {
+        const [r, g, b] = l.rgb;
         const x = 400 + Math.cos(l.angle) * l.rx;
         const y = 305 + Math.sin(l.angle) * l.ry;
         const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * l.speed + l.phase));
 
         const grad = ctx.createRadialGradient(x, y, 1, x, y, 22);
-        grad.addColorStop(0, l.color);
-        grad.addColorStop(0.45, l.color + "88");
-        grad.addColorStop(1, "transparent");
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`);
+        grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.53)`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -172,7 +202,7 @@
 
       const glow = ctx.createRadialGradient(0, -10, 30, 0, -10, 210);
       glow.addColorStop(0, "rgba(72, 239, 152, 0.16)");
-      glow.addColorStop(1, "transparent");
+      glow.addColorStop(1, "rgba(72, 239, 152, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(0, -10, 210, 0, Math.PI * 2);
@@ -291,4 +321,91 @@
     function drawTree(t, growAmt) {
       ctx.save();
       const s = 0.4 + 0.6 * easeOutBack(Math.min(1, growAmt));
-      ctx
+      ctx.translate(400, 345);
+      ctx.scale(s, s);
+
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(-26, 105, 52, 72);
+
+      const tiers = [
+        { y: -135, w: 92, h: 105 },
+        { y: -62, w: 138, h: 120 },
+        { y: 22, w: 185, h: 132 }
+      ];
+      for (const tier of tiers) {
+        ctx.fillStyle = "#1f7a4c";
+        ctx.beginPath();
+        ctx.moveTo(0, tier.y);
+        ctx.lineTo(-tier.w, tier.y + tier.h);
+        ctx.lineTo(tier.w, tier.y + tier.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const bulbs = [
+        [-38, -20, "#ff5d73"], [42, -12, "#ffd166"],
+        [-78, 65, "#72efdd"], [12, 55, "#ff9ebb"], [82, 75, "#ffd166"],
+        [-115, 132, "#ffd166"], [-35, 125, "#ff5d73"], [55, 130, "#72efdd"], [118, 134, "#ff9ebb"]
+      ];
+      for (let i = 0; i < bulbs.length; i++) {
+        const [bx, by, col] = bulbs[i];
+        const glow = 0.65 + 0.35 * Math.sin(t * 3.5 + i);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = glow;
+        ctx.beginPath();
+        ctx.arc(bx, by, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.save();
+      ctx.translate(0, -150);
+      ctx.fillStyle = "#ffe066";
+      ctx.shadowColor = "#ffd43b";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 34 : 15;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    const t0 = performance.now();
+    function frame(now) {
+      try {
+        const t = (now - t0) * 0.001;
+        const cycle = t % 15;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawHolidayBackdrop(t);
+        drawLights(t, 0.92);
+
+        if (cycle < 4.5) {
+          const openAmt = Math.max(0, (cycle - 2.4) / 2.1);
+          drawGift(t, openAmt);
+          if (openAmt > 0.35) drawCat(t, (openAmt - 0.35) / 0.65);
+        } else if (cycle < 10.2) {
+          drawCat(t, Math.min(1, (cycle - 4.5) / 0.7));
+        } else {
+          drawTree(t, Math.min(1, (cycle - 10.2) / 0.8));
+        }
+      } catch (err) {
+        errBox.textContent = "Render error: " + err.message;
+        return;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
