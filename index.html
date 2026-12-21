@@ -87,6 +87,14 @@
       [164, 244, 112]
     ];
 
+    const greenShades = [
+      [18, 92, 54],
+      [28, 128, 72],
+      [42, 166, 94],
+      [68, 198, 118],
+      [108, 224, 148]
+    ];
+
     const snowflakes = Array.from({ length: 145 }, (_, i) => {
       const r = mulberry32(900 + i * 17);
       return {
@@ -117,41 +125,72 @@
       return { ...layer, trees };
     });
 
-    // Partículas 3D del árbol en espiral
+    // Árbol denso de puntitos verdes con faldas de ramas y luces sutiles encima
     const treeParticles = [];
     {
-      const rng = mulberry32(2026);
-      const total = 340;
-      const turns = 11;
-      for (let i = 0; i < total; i++) {
-        const u = i / (total - 1); // 0 = punta, 1 = base
-        const isOrnament = rng() < 0.22;
-        const baseColor = isOrnament
-          ? bulbPalette[Math.floor(rng() * bulbPalette.length)]
-          : (rng() < 0.35 ? [140, 255, 190] : [58, 224, 145]);
+      const rng = mulberry32(2027);
+      const tiers = 11;
 
+      // Tronco de puntos cálidos
+      for (let i = 0; i < 90; i++) {
+        const v = rng();
+        const a = rng() * Math.PI * 2;
+        const r = (0.15 + rng() * 0.85) * 0.14;
         treeParticles.push({
-          u,
-          angle: u * Math.PI * 2 * turns + (rng() - 0.5) * 0.18,
-          radiusScale: 0.92 + rng() * 0.16,
-          size: isOrnament ? (3.6 + rng() * 2.2) : (1.8 + rng() * 2.0),
-          rgb: baseColor,
-          isOrnament,
-          speed: 2.2 + rng() * 3.4,
+          u: 0.94 + v * 0.08,
+          yOffset: 24 + v * 36,
+          angle: a,
+          radiusScale: r,
+          size: 1.5 + rng() * 1.1,
+          rgb: [110, 72, 42],
+          kind: "trunk",
+          speed: 1.5 + rng() * 1.5,
           phase: rng() * Math.PI * 2
         });
       }
-      // Destellos internos suaves para dar volumen
-      for (let i = 0; i < 65; i++) {
-        const u = 0.08 + rng() * 0.9;
+
+      // Follaje verde en capas de abeto
+      for (let tIdx = 0; tIdx < tiers; tIdx++) {
+        const tierU = tIdx / (tiers - 1); // 0 = copa, 1 = base
+        const ptsInTier = Math.round(75 + tierU * 185);
+
+        for (let i = 0; i < ptsInTier; i++) {
+          const edgeBias = Math.pow(rng(), 0.58); // más densidad hacia el borde de la rama
+          const droop = Math.pow(edgeBias, 1.4) * (0.045 + tierU * 0.045);
+          const u = Math.max(0.02, Math.min(0.99, tierU * 0.92 + 0.04 + droop));
+          const angle = rng() * Math.PI * 2;
+          const skirt = 0.86 + Math.sin(angle * 5 + tIdx) * 0.09;
+          const radiusScale = (0.12 + edgeBias * 0.96) * skirt;
+          const shade = greenShades[Math.min(greenShades.length - 1, Math.floor(rng() * greenShades.length))];
+
+          treeParticles.push({
+            u,
+            yOffset: 0,
+            angle,
+            radiusScale,
+            size: 1.55 + rng() * 1.65,
+            rgb: shade,
+            kind: "foliage",
+            speed: 1.6 + rng() * 2.4,
+            phase: rng() * Math.PI * 2
+          });
+        }
+      }
+
+      // Espiral de luces/adornos (sin dominar el verde)
+      const bulbs = 72;
+      for (let i = 0; i < bulbs; i++) {
+        const u = 0.06 + (i / (bulbs - 1)) * 0.9;
+        const rgb = bulbPalette[i % bulbPalette.length];
         treeParticles.push({
           u,
-          angle: rng() * Math.PI * 2,
-          radiusScale: 0.25 + rng() * 0.62,
-          size: 1.4 + rng() * 1.6,
-          rgb: [255, 240, 175],
-          isOrnament: false,
-          speed: 3.0 + rng() * 4.0,
+          yOffset: 0,
+          angle: u * Math.PI * 2 * 6.5,
+          radiusScale: 1.02,
+          size: 2.5 + rng() * 1.2,
+          rgb,
+          kind: "bulb",
+          speed: 2.8 + rng() * 2.5,
           phase: rng() * Math.PI * 2
         });
       }
@@ -511,109 +550,112 @@
       const g = Math.max(0, Math.min(1, growAmt));
       if (g <= 0.001) return;
 
-      const treeH = 440 * scale;
-      const maxR = 175 * scale;
-      const rot = t * 0.85;
+      const treeH = 445 * scale;
+      const maxR = 185 * scale;
+      const rot = t * 0.65;
 
-      // Sombra y halo cálido en la nieve
+      // Sombra y halo verde suave sobre la nieve
       ctx.save();
-      ctx.fillStyle = "rgba(38, 66, 98, 0.28)";
+      ctx.fillStyle = "rgba(28, 56, 78, 0.30)";
       ctx.beginPath();
-      ctx.ellipse(cx, baseY + 6, maxR * 0.92, 18 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, baseY + 6, maxR * 0.9, 18 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const glow = ctx.createRadialGradient(
         cx, baseY - treeH * 0.45, 10,
-        cx, baseY - treeH * 0.45, maxR * 1.45
+        cx, baseY - treeH * 0.45, maxR * 1.35
       );
-      glow.addColorStop(0, "rgba(110, 255, 185, 0.18)");
-      glow.addColorStop(0.55, "rgba(255, 214, 102, 0.07)");
+      glow.addColorStop(0, "rgba(42, 180, 105, 0.16)");
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, baseY - treeH * 0.45, maxR * 1.45, 0, Math.PI * 2);
+      ctx.arc(cx, baseY - treeH * 0.45, maxR * 1.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Proyectar y ordenar puntos de atrás hacia adelante (z)
       const projected = [];
       for (let i = 0; i < treeParticles.length; i++) {
         const p = treeParticles[i];
-        // Revelado de abajo hacia arriba
-        const reveal = Math.max(0, Math.min(1, (g * 1.35 - (1 - p.u) * 0.55) / 0.65));
+        const reveal = Math.max(0, Math.min(1, (g * 1.35 - (1 - p.u) * 0.52) / 0.65));
         if (reveal <= 0.01) continue;
 
         const r = maxR * p.u * p.radiusScale;
         const a = p.angle + rot;
         const x3d = Math.cos(a) * r;
-        const z3d = Math.sin(a) * r; // -r (atrás) a +r (adelante)
-        const y3d = -treeH * (1 - p.u);
+        const z3d = Math.sin(a) * r;
+        const y3d = -treeH * (1 - p.u) + p.yOffset * scale;
 
-        const persp = 1 / (1 - z3d / (maxR * 5.2));
+        const persp = 1 / (1 - z3d / (maxR * 5.6));
         const sx = cx + x3d * persp;
-        const sy = baseY - 22 * scale + y3d * persp + z3d * 0.14;
-        const depth = (z3d / Math.max(1, maxR) + 1) * 0.5; // 0 atrás, 1 adelante
+        const sy = baseY - 26 * scale + y3d * persp + z3d * 0.13;
+        const depth = (z3d / Math.max(1, maxR) + 1) * 0.5;
 
-        projected.push({
-          x: sx,
-          y: sy,
-          z: z3d,
-          depth,
-          reveal,
-          p
-        });
+        projected.push({ x: sx, y: sy, z: z3d, depth, reveal, p });
       }
 
       projected.sort((a, b) => a.z - b.z);
 
       for (let i = 0; i < projected.length; i++) {
-        const item = projected[i];
-        const { p, depth, reveal } = item;
-        const twinkle = 0.55 + 0.45 * Math.sin(t * p.speed + p.phase);
-        const alpha = (0.28 + 0.72 * depth) * twinkle * reveal;
-        const rad = p.size * scale * (0.65 + 0.6 * depth) * (0.6 + 0.4 * reveal);
+        const { x, y, depth, reveal, p } = projected[i];
         const [r, gCol, b] = p.rgb;
+        const shadeFactor = 0.42 + 0.58 * depth;
+        const pr = Math.round(r * shadeFactor);
+        const pg = Math.round(gCol * shadeFactor);
+        const pb = Math.round(b * shadeFactor);
 
-        const haloR = p.isOrnament ? rad * 4.2 : rad * 3.0;
-        const grad = ctx.createRadialGradient(item.x, item.y, 0.5, item.x, item.y, haloR);
-        grad.addColorStop(0, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha)})`);
-        grad.addColorStop(0.4, `rgba(${r}, ${gCol}, ${b}, ${alpha * 0.35})`);
-        grad.addColorStop(1, `rgba(${r}, ${gCol}, ${b}, 0)`);
+        if (p.kind === "foliage" || p.kind === "trunk") {
+          const twinkle = 0.78 + 0.22 * Math.sin(t * p.speed + p.phase);
+          const alpha = (0.38 + 0.62 * depth) * twinkle * reveal;
+          const rad = p.size * scale * (0.65 + 0.52 * depth) * (0.65 + 0.35 * reveal);
 
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(item.x, item.y, haloR, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, ${Math.min(1, alpha)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(0.9, rad), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Luces/adornos con brillo controlado
+          const pulse = 0.55 + 0.45 * Math.sin(t * p.speed + p.phase);
+          const alpha = (0.35 + 0.65 * depth) * pulse * reveal;
+          const rad = p.size * scale * (0.7 + 0.45 * depth);
+          const haloR = rad * 3.2;
 
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 0.9)})`;
-        ctx.beginPath();
-        ctx.arc(item.x, item.y, Math.max(0.8, rad * 0.55), 0, Math.PI * 2);
-        ctx.fill();
+          const grad = ctx.createRadialGradient(x, y, 0.5, x, y, haloR);
+          grad.addColorStop(0, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha)})`);
+          grad.addColorStop(1, `rgba(${r}, ${gCol}, ${b}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, haloR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(255, 252, 232, ${Math.min(1, alpha * 0.92)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.1, rad * 0.65), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // Estrella brillante en la punta
+      // Estrella en la punta
       const starReveal = easeOutBack(Math.max(0, Math.min(1, (g - 0.6) / 0.4)));
       if (starReveal > 0.01) {
         const sx = cx;
-        const sy = baseY - treeH - 26 * scale;
+        const sy = baseY - treeH - 28 * scale;
         ctx.save();
         ctx.translate(sx, sy);
         ctx.scale(starReveal * scale, starReveal * scale);
         ctx.rotate(Math.sin(t * 1.4) * 0.08);
 
-        const starGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 68);
-        starGlow.addColorStop(0, "rgba(255, 240, 165, 0.95)");
-        starGlow.addColorStop(0.5, "rgba(255, 214, 102, 0.35)");
+        const starGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 64);
+        starGlow.addColorStop(0, "rgba(255, 240, 165, 0.9)");
         starGlow.addColorStop(1, "rgba(255, 214, 102, 0)");
         ctx.fillStyle = starGlow;
         ctx.beginPath();
-        ctx.arc(0, 0, 68, 0, Math.PI * 2);
+        ctx.arc(0, 0, 64, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = "#fff0a6";
         ctx.beginPath();
         for (let i = 0; i < 10; i++) {
-          const rad = i % 2 === 0 ? 30 : 12;
+          const rad = i % 2 === 0 ? 28 : 11;
           const a = (i * Math.PI) / 5 - Math.PI / 2;
           const px = Math.cos(a) * rad;
           const py = Math.sin(a) * rad;
