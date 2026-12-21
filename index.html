@@ -99,7 +99,6 @@
       };
     });
 
-    // Bosque de fondo determinista (3 capas de profundidad)
     const forestLayers = [
       { count: 28, baseRatio: 0.72, minH: 130, maxH: 230, color: "#0c2233", snow: "rgba(185, 214, 238, 0.35)", seed: 11 },
       { count: 22, baseRatio: 0.78, minH: 180, maxH: 300, color: "#091c29", snow: "rgba(215, 234, 248, 0.55)", seed: 29 },
@@ -117,6 +116,46 @@
       }
       return { ...layer, trees };
     });
+
+    // Partículas 3D del árbol en espiral
+    const treeParticles = [];
+    {
+      const rng = mulberry32(2026);
+      const total = 340;
+      const turns = 11;
+      for (let i = 0; i < total; i++) {
+        const u = i / (total - 1); // 0 = punta, 1 = base
+        const isOrnament = rng() < 0.22;
+        const baseColor = isOrnament
+          ? bulbPalette[Math.floor(rng() * bulbPalette.length)]
+          : (rng() < 0.35 ? [140, 255, 190] : [58, 224, 145]);
+
+        treeParticles.push({
+          u,
+          angle: u * Math.PI * 2 * turns + (rng() - 0.5) * 0.18,
+          radiusScale: 0.92 + rng() * 0.16,
+          size: isOrnament ? (3.6 + rng() * 2.2) : (1.8 + rng() * 2.0),
+          rgb: baseColor,
+          isOrnament,
+          speed: 2.2 + rng() * 3.4,
+          phase: rng() * Math.PI * 2
+        });
+      }
+      // Destellos internos suaves para dar volumen
+      for (let i = 0; i < 65; i++) {
+        const u = 0.08 + rng() * 0.9;
+        treeParticles.push({
+          u,
+          angle: rng() * Math.PI * 2,
+          radiusScale: 0.25 + rng() * 0.62,
+          size: 1.4 + rng() * 1.6,
+          rgb: [255, 240, 175],
+          isOrnament: false,
+          speed: 3.0 + rng() * 4.0,
+          phase: rng() * Math.PI * 2
+        });
+      }
+    }
 
     let catOut = false;
     let popProgress = 0;
@@ -179,7 +218,6 @@
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Luna / halo frío sutil
       const moon = ctx.createRadialGradient(W * 0.5, H * 0.24, 10, W * 0.5, H * 0.24, Math.max(W, H) * 0.45);
       moon.addColorStop(0, "rgba(185, 224, 255, 0.16)");
       moon.addColorStop(1, "rgba(0, 0, 0, 0)");
@@ -191,26 +229,16 @@
         const baseY = H * layer.baseRatio;
         for (const tr of layer.trees) {
           const tx = tr.u * W;
-          drawPineSilhouette(
-            tx,
-            baseY,
-            tr.h * scaleY,
-            tr.w,
-            tr.tiers,
-            layer.color,
-            layer.snow
-          );
+          drawPineSilhouette(tx, baseY, tr.h * scaleY, tr.w, tr.tiers, layer.color, layer.snow);
         }
       }
 
-      // Niebla suave entre bosque y suelo
       const fog = ctx.createLinearGradient(0, H * 0.66, 0, H * 0.86);
       fog.addColorStop(0, "rgba(165, 205, 232, 0)");
       fog.addColorStop(1, "rgba(218, 234, 248, 0.24)");
       ctx.fillStyle = fog;
       ctx.fillRect(0, H * 0.66, W, H * 0.22);
 
-      // Suelo blanco de nieve con volumen
       const snowGround = ctx.createLinearGradient(0, H * 0.78, 0, H);
       snowGround.addColorStop(0, "#dce9f5");
       snowGround.addColorStop(0.35, "#eef5fc");
@@ -226,7 +254,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Ondulaciones blancas extra en el suelo
       ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
       ctx.beginPath();
       ctx.moveTo(0, H * 0.91);
@@ -237,7 +264,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Nieve cayendo
       for (const f of snowflakes) {
         const y = ((f.y + t * f.speed) % (H + 24) + (H + 24)) % (H + 24) - 12;
         const x = ((f.x + Math.sin(t * 1.1 + f.phase) * f.drift) % W + W) % W;
@@ -315,7 +341,6 @@
         h: boxH * scale
       };
 
-      // Sombra azulada sobre la nieve
       ctx.fillStyle = "rgba(38, 66, 98, 0.34)";
       ctx.beginPath();
       ctx.ellipse(0, 8, boxW * 0.62, 18, 0, 0, Math.PI * 2);
@@ -482,129 +507,123 @@
       ctx.restore();
     }
 
-    function drawHeroPineTree(t, cx, baseY, scale) {
+    function drawParticleTree(t, cx, baseY, scale, growAmt) {
+      const g = Math.max(0, Math.min(1, growAmt));
+      if (g <= 0.001) return;
+
+      const treeH = 440 * scale;
+      const maxR = 175 * scale;
+      const rot = t * 0.85;
+
+      // Sombra y halo cálido en la nieve
       ctx.save();
-      ctx.translate(cx, baseY);
-      ctx.scale(scale, scale);
-
-      ctx.fillStyle = "rgba(38, 66, 98, 0.38)";
+      ctx.fillStyle = "rgba(38, 66, 98, 0.28)";
       ctx.beginPath();
-      ctx.ellipse(0, 10, 195, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, baseY + 6, maxR * 0.92, 18 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#4d2d18";
+      const glow = ctx.createRadialGradient(
+        cx, baseY - treeH * 0.45, 10,
+        cx, baseY - treeH * 0.45, maxR * 1.45
+      );
+      glow.addColorStop(0, "rgba(110, 255, 185, 0.18)");
+      glow.addColorStop(0.55, "rgba(255, 214, 102, 0.07)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.roundRect(-28, -56, 56, 64, 6);
+      ctx.arc(cx, baseY - treeH * 0.45, maxR * 1.45, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
-      // Ramas escalonadas con muescas naturales (sin círculos ni conos lisos)
-      const boughs = 11;
-      for (let i = 0; i < boughs; i++) {
-        const u = i / (boughs - 1);
-        const yTop = -445 + u * 315;
-        const yBot = yTop + 82 + u * 34;
-        const halfW = 36 + u * 188;
-        const teeth = 5 + Math.floor(u * 6);
+      // Proyectar y ordenar puntos de atrás hacia adelante (z)
+      const projected = [];
+      for (let i = 0; i < treeParticles.length; i++) {
+        const p = treeParticles[i];
+        // Revelado de abajo hacia arriba
+        const reveal = Math.max(0, Math.min(1, (g * 1.35 - (1 - p.u) * 0.55) / 0.65));
+        if (reveal <= 0.01) continue;
 
-        const grad = ctx.createLinearGradient(0, yTop, 0, yBot);
-        grad.addColorStop(0, "#1d7a53");
-        grad.addColorStop(1, "#0b3b29");
+        const r = maxR * p.u * p.radiusScale;
+        const a = p.angle + rot;
+        const x3d = Math.cos(a) * r;
+        const z3d = Math.sin(a) * r; // -r (atrás) a +r (adelante)
+        const y3d = -treeH * (1 - p.u);
+
+        const persp = 1 / (1 - z3d / (maxR * 5.2));
+        const sx = cx + x3d * persp;
+        const sy = baseY - 22 * scale + y3d * persp + z3d * 0.14;
+        const depth = (z3d / Math.max(1, maxR) + 1) * 0.5; // 0 atrás, 1 adelante
+
+        projected.push({
+          x: sx,
+          y: sy,
+          z: z3d,
+          depth,
+          reveal,
+          p
+        });
+      }
+
+      projected.sort((a, b) => a.z - b.z);
+
+      for (let i = 0; i < projected.length; i++) {
+        const item = projected[i];
+        const { p, depth, reveal } = item;
+        const twinkle = 0.55 + 0.45 * Math.sin(t * p.speed + p.phase);
+        const alpha = (0.28 + 0.72 * depth) * twinkle * reveal;
+        const rad = p.size * scale * (0.65 + 0.6 * depth) * (0.6 + 0.4 * reveal);
+        const [r, gCol, b] = p.rgb;
+
+        const haloR = p.isOrnament ? rad * 4.2 : rad * 3.0;
+        const grad = ctx.createRadialGradient(item.x, item.y, 0.5, item.x, item.y, haloR);
+        grad.addColorStop(0, `rgba(${r}, ${gCol}, ${b}, ${Math.min(1, alpha)})`);
+        grad.addColorStop(0.4, `rgba(${r}, ${gCol}, ${b}, ${alpha * 0.35})`);
+        grad.addColorStop(1, `rgba(${r}, ${gCol}, ${b}, 0)`);
+
         ctx.fillStyle = grad;
-
         ctx.beginPath();
-        ctx.moveTo(0, yTop);
-        for (let k = 1; k <= teeth; k++) {
-          const ku = k / teeth;
-          const x = -halfW * ku;
-          const y = yTop + (yBot - yTop) * ku + (k % 2 === 0 ? -12 : 8);
-          ctx.lineTo(x, y);
-        }
-        ctx.quadraticCurveTo(0, yBot + 14, halfW, yBot);
-        for (let k = teeth - 1; k >= 0; k--) {
-          const ku = k / teeth;
-          const x = halfW * ku;
-          const y = yTop + (yBot - yTop) * ku + (k % 2 === 0 ? -12 : 8);
-          ctx.lineTo(x, y);
+        ctx.arc(item.x, item.y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 0.9)})`;
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, Math.max(0.8, rad * 0.55), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Estrella brillante en la punta
+      const starReveal = easeOutBack(Math.max(0, Math.min(1, (g - 0.6) / 0.4)));
+      if (starReveal > 0.01) {
+        const sx = cx;
+        const sy = baseY - treeH - 26 * scale;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale(starReveal * scale, starReveal * scale);
+        ctx.rotate(Math.sin(t * 1.4) * 0.08);
+
+        const starGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 68);
+        starGlow.addColorStop(0, "rgba(255, 240, 165, 0.95)");
+        starGlow.addColorStop(0.5, "rgba(255, 214, 102, 0.35)");
+        starGlow.addColorStop(1, "rgba(255, 214, 102, 0)");
+        ctx.fillStyle = starGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff0a6";
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 30 : 12;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         }
         ctx.closePath();
         ctx.fill();
-
-        // Nieve en el borde superior de cada rama
-        ctx.strokeStyle = "rgba(235, 248, 255, 0.72)";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-halfW * 0.76, yBot - 16);
-        ctx.quadraticCurveTo(0, yBot - 4, halfW * 0.76, yBot - 16);
-        ctx.stroke();
-      }
-
-      // Guirnalda dorada en diagonal
-      const garlands = [
-        [-68, -335, 76, -295],
-        [-118, -238, 128, -190],
-        [-158, -138, 168, -94]
-      ];
-      for (const [x1, y1, x2, y2] of garlands) {
-        ctx.strokeStyle = "#ffd43b";
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 32, x2, y2);
-        ctx.stroke();
-      }
-
-      // Esferas y luces
-      const ornaments = [
-        [-45, -342, 11], [48, -322, 11], [6, -292, 11],
-        [-102, -242, 13], [-26, -252, 12], [44, -220, 13], [112, -206, 12],
-        [-148, -142, 14], [-76, -154, 13], [-8, -124, 14], [74, -136, 13], [150, -112, 14]
-      ];
-      for (let i = 0; i < ornaments.length; i++) {
-        const [ox, oy, rad] = ornaments[i];
-        const [r, g, b] = bulbPalette[i % bulbPalette.length];
-        const flicker = 0.72 + 0.28 * Math.sin(t * 3.5 + i * 0.9);
-
-        const og = ctx.createRadialGradient(ox - rad * 0.35, oy - rad * 0.35, 2, ox, oy, rad);
-        og.addColorStop(0, "#ffffff");
-        og.addColorStop(0.28, `rgb(${r}, ${g}, ${b})`);
-        og.addColorStop(1, `rgba(${(r * 0.42) | 0}, ${(g * 0.42) | 0}, ${(b * 0.42) | 0}, 1)`);
-
-        ctx.save();
-        ctx.globalAlpha = flicker;
-        ctx.fillStyle = og;
-        ctx.beginPath();
-        ctx.arc(ox, oy, rad, 0, Math.PI * 2);
-        ctx.fill();
         ctx.restore();
       }
-
-      // Estrella superior
-      ctx.save();
-      ctx.translate(0, -468);
-      ctx.rotate(Math.sin(t * 1.2) * 0.06);
-      const starGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 72);
-      starGlow.addColorStop(0, "rgba(255, 232, 130, 0.85)");
-      starGlow.addColorStop(1, "rgba(255, 212, 59, 0)");
-      ctx.fillStyle = starGlow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 72, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffe680";
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const rad = i % 2 === 0 ? 38 : 15;
-        const a = (i * Math.PI) / 5 - Math.PI / 2;
-        const px = Math.cos(a) * rad;
-        const py = Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      ctx.restore();
     }
 
     let last = performance.now();
@@ -622,20 +641,13 @@
 
         const groundY = H * 0.85;
         const scale = Math.min(W / 1280, H / 720);
-        const treeAppear = Math.min(1, Math.max(0, (t - 0.6) / 1.2));
-        const treeShiftX = (1 - treeAppear) * 220;
+        const treeGrow = Math.min(1, Math.max(0, (t - 0.3) / 1.8));
 
         ctx.clearRect(0, 0, W, H);
         drawBackdropAndForest(t);
         drawHangingGarlands(t);
 
-        if (treeAppear > 0) {
-          ctx.save();
-          ctx.globalAlpha = treeAppear;
-          drawHeroPineTree(t, W * 0.72 + treeShiftX, groundY, Math.max(0.74, scale * 1.12));
-          ctx.restore();
-        }
-
+        drawParticleTree(t, W * 0.72, groundY, Math.max(0.74, scale * 1.12), treeGrow);
         drawCatInBox(t, W * 0.29, groundY, Math.max(0.74, scale * 1.06), popProgress);
       } catch (err) {
         errBox.textContent = "Render error: " + err.message;
