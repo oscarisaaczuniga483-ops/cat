@@ -3,138 +3,177 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cat ASCII</title>
+  <title>Holiday ASCII</title>
   <style>
     html, body {
       margin: 0;
+      width: 100%;
       height: 100%;
-      background: #0a0c10;
+      background: #090b10;
       display: grid;
       place-items: center;
       overflow: hidden;
+      color: #e6edf3;
+    }
+    .wrap {
+      text-align: center;
+      padding: 16px;
     }
     pre {
       margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: clamp(7px, 1.35vw, 14px);
-      line-height: 1.05;
-      letter-spacing: 0.04em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      font-size: clamp(11px, 2.1vw, 20px);
+      line-height: 1.15;
+      letter-spacing: 0.03em;
+      white-space: pre;
       user-select: none;
+    }
+    .label {
+      margin-top: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      opacity: 0.65;
     }
   </style>
 </head>
 <body>
-  <pre id="screen"></pre>
+  <div class="wrap">
+    <pre id="stage"></pre>
+    <div class="label" id="status">regalo</div>
+  </div>
+
   <script>
-    const COLS = 96, ROWS = 52;
-    const GLYPHS = " .:-=+*#%@";
-    const screen = document.getElementById("screen");
+    const stage = document.getElementById("stage");
+    const statusEl = document.getElementById("status");
 
-    const lights = Array.from({ length: 34 }, (_, i) => {
-      const a = (i / 34) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.08;
-      const rx = COLS * 0.36 + Math.cos(i * 78.233) * 3;
-      const ry = ROWS * 0.41 + Math.sin(i * 45.164) * 2;
-      const palette = [
-        [255, 215, 110], [255, 95, 115], [115, 235, 255], [255, 155, 225], [170, 255, 155]
-      ];
-      return {
-        x: COLS * 0.5 + Math.cos(a) * rx,
-        y: ROWS * 0.52 + Math.sin(a) * ry,
-        color: palette[i % palette.length],
-        phase: (i * 1.7) % (Math.PI * 2),
-        speed: 2.2 + (i % 5) * 0.55
-      };
-    });
+    const GIFT = [
+      "              _.-._         _.-._              ",
+      "             (     )       (     )             ",
+      "              '-.-'  .---.  '-.-'              ",
+      "              .------'---'------.              ",
+      "              |        |        |              ",
+      "              '--------+--------'              ",
+      "              |        |        |              ",
+      "              |        |        |              ",
+      "              |        |        |              ",
+      "              |        |        |              ",
+      "              '-----------------'              "
+    ];
 
-    function render(ms) {
-      const t = (ms * 0.001) % (Math.PI * 2);
-      const blink = (t % 4.2) > 4.02;
-      const eyeH = blink ? 0.03 : 0.13;
-      const pulse = 0.88 + 0.12 * Math.sin(t * 2.4);
-      const cx = COLS * 0.5;
-      const cy = ROWS * 0.52 - 0.35 * (ROWS * 0.30);
+    const CAT_OPEN = [
+      "                /\\     /\\                    ",
+      "               /  \\___/  \\                   ",
+      "              /  /     \\  \\                  ",
+      "             |  (  o   o  )  |                 ",
+      "       ----- |   \\   ^   /   | -----           ",
+      "       ----- |    '-----'    | -----           ",
+      "       -----  \\  .-------.  /  -----           ",
+      "               |  |     |  |                   ",
+      "               |  |     |  |                   ",
+      "               '  '-----'  '                   ",
+      "                 (_______)                     "
+    ];
 
-      const whiskerCells = new Map();
-      const specs = [
-        [-2.2, 16.0, -0.08, 0.0],
-        [0.0, 18.0, 0.02, 1.1],
-        [2.2, 15.5, 0.14, 2.2],
-      ];
-      for (const side of [-1, 1]) {
-        for (const [yOff, len, slope, phase] of specs) {
-          for (let s = 0; s < 64; s++) {
-            const dist = (s / 63) * len;
-            const wx = Math.round(cx + side * (8.5 + dist));
-            const flutter = 0.45 * Math.sin(t * 4.5 + phase + side * 0.6);
-            const wave = 0.35 * Math.sin(dist * 0.25 - t * 5.0 + phase);
-            const wy = Math.round(cy + yOff + slope * dist * side + flutter + wave);
-            if (wx >= 0 && wx < COLS && wy >= 0 && wy < ROWS) {
-              const fade = 1 - (s / 63) * 0.75;
-              const k = wy * COLS + wx;
-              whiskerCells.set(k, Math.max(whiskerCells.get(k) || 0, fade));
-            }
-          }
-        }
-      }
+    const CAT_BLINK = [
+      "                /\\     /\\                    ",
+      "               /  \\___/  \\                   ",
+      "              /  /     \\  \\                  ",
+      "             |  (  -   -  )  |                 ",
+      "       ----- |   \\   ^   /   | -----           ",
+      "       ----- |    '-----'    | -----           ",
+      "       -----  \\  .-------.  /  -----           ",
+      "               |  |     |  |                   ",
+      "               |  |     |  |                   ",
+      "               '  '-----'  '                   ",
+      "                 (_______)                     "
+    ];
 
+    const TREE = [
+      "                   . * .                       ",
+      "                     *                         ",
+      "                    / \\                        ",
+      "                   / o \\                       ",
+      "                  /  *  \\                      ",
+      "                 /___ ___\\                     ",
+      "                  / o * \\                      ",
+      "                 /  *  o \\                     ",
+      "                /_________\\                    ",
+      "                    | |                        ",
+      "                    | |                        "
+    ];
+
+    function colorizeLine(line, mode, tick) {
       let out = "";
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const nx = (c - COLS * 0.5) / (COLS * 0.22);
-          const ny = (r - ROWS * 0.52) / (ROWS * 0.30);
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === " ") {
+          out += " ";
+          continue;
+        }
+        let color = "#cbd5e1";
 
-          const head = (nx / 1.05) ** 2 + ((ny + 0.35) / 0.82) ** 2 <= 1;
-          const body = (nx / 1.28) ** 2 + ((ny - 0.55) / 0.72) ** 2 <= 1;
-          const earL = ny > -1.55 && nx > -1.05 && nx < -0.20 && ny > (-1.55 + (nx + 1.05) * 1.15);
-          const earR = ny > -1.55 && nx < 1.05 && nx > 0.20 && ny > (-1.55 - (nx - 1.05) * 1.15);
-          const cat = head || body || earL || earR;
-
-          const rim = Math.hypot(nx / 1.15, (ny + 0.1) / 1.05);
-          const edge = Math.max(0, Math.min(0.55, (rim - 0.55) * 0.65));
-          let lum = cat ? (0.22 + edge) * pulse : 0;
-          let rgb = cat ? [34 * lum * 3, 38 * lum * 3, 48 * lum * 3] : [10, 12, 16];
-
-          const w = whiskerCells.get(r * COLS + c) || 0;
-          if (w > 0.15) {
-            lum = Math.max(lum, w * 0.85);
-            rgb = [175 * w, 186 * w, 205 * w];
-          }
-
-          for (const l of lights) {
-            const tw = 0.5 + 0.5 * Math.sin(t * l.speed + l.phase);
-            const str = (tw ** 1.7) * 1.15;
-            if (str < 0.12) continue;
-            const d2 = (c - l.x) ** 2 + (r - l.y) ** 2;
-            const halo = Math.exp(-d2 / 3.4) * str;
-            const core = Math.exp(-d2 / 0.65) * str;
-            lum = Math.min(1, lum + halo * 0.75);
-            rgb[0] = Math.min(255, rgb[0] + (halo * 0.55 + core * 0.95) * l.color[0] * 0.85);
-            rgb[1] = Math.min(255, rgb[1] + (halo * 0.55 + core * 0.95) * l.color[1] * 0.85);
-            rgb[2] = Math.min(255, rgb[2] + (halo * 0.55 + core * 0.95) * l.color[2] * 0.85);
-          }
-
-          const eyeL = ((nx + 0.38) / 0.16) ** 2 + ((ny + 0.32) / eyeH) ** 2 <= 1;
-          const eyeR = ((nx - 0.38) / 0.16) ** 2 + ((ny + 0.32) / eyeH) ** 2 <= 1;
-          const nose = Math.abs(nx) < 0.09 && ny > -0.12 && ny < -0.02;
-          const bow = (nx / 0.36) ** 2 + ((ny - 0.18) / 0.14) ** 2 <= 1;
-
-          if (eyeL || eyeR) { lum = 1; rgb = [55, 255, 130]; }
-          else if (nose) { lum = 0.85; rgb = [215, 95, 135]; }
-          else if (bow) { lum = 0.9; rgb = [215, 45, 70]; }
-
-          if (lum < 0.08) {
-            out += " ";
+        if (mode === "gift") {
+          if ("()-'.`".includes(ch) && i > 11 && i < 34 && line.indexOf("---") !== -1) {
+            color = "#facc15";
+          } else if (ch === "|" && (i === 23 || i === 24)) {
+            color = "#facc15";
           } else {
-            const ch = GLYPHS[Math.min(GLYPHS.length - 1, Math.floor(lum * (GLYPHS.length - 1)))];
-            out += `<span style="color:rgb(${rgb[0]|0},${rgb[1]|0},${rgb[2]|0})">${ch}</span>`;
+            color = "#ef4444";
+          }
+        } else if (mode === "cat") {
+          if (ch === "o" || ch === "-") {
+            color = "#34f58a";
+          } else if (ch === "^") {
+            color = "#fb7185";
+          } else if (ch === "-") {
+            color = "#94a3b8";
+          } else {
+            color = "#1f2937";
+          }
+        } else if (mode === "tree") {
+          if (ch === "*" || ch === ".") {
+            color = (i + tick) % 2 === 0 ? "#fde047" : "#f43f5e";
+          } else if (ch === "o") {
+            color = (i + tick) % 3 === 0 ? "#38bdf8" : "#fb7185";
+          } else if (ch === "|") {
+            color = "#92400e";
+          } else {
+            color = "#22c55e";
           }
         }
-        out += "\n";
+
+        out += `<span style="color:${color}">${ch}</span>`;
       }
-      screen.innerHTML = out;
-      requestAnimationFrame(render);
+      return out;
     }
-    requestAnimationFrame(render);
+
+    let start = performance.now();
+    function loop(now) {
+      const elapsed = ((now - start) / 1000) % 12;
+      const tick = Math.floor(now / 260);
+
+      let frame, mode, label;
+      if (elapsed < 3.5) {
+        mode = "gift";
+        frame = GIFT;
+        label = "1/3 · regalo";
+      } else if (elapsed < 8.0) {
+        mode = "cat";
+        const blinking = (elapsed % 2.4) > 2.22;
+        frame = blinking ? CAT_BLINK : CAT_OPEN;
+        label = "2/3 · gato negro (ojos verdes)";
+      } else {
+        mode = "tree";
+        frame = TREE;
+        label = "3/3 · árbol de navidad";
+      }
+
+      stage.innerHTML = frame.map(line => colorizeLine(line, mode, tick)).join("\n");
+      statusEl.textContent = label;
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
